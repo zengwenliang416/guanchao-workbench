@@ -6,6 +6,7 @@ import type { Market, QuoteRequest } from '../protocol'
 import { addWatch, localName, readWatchlist, WATCH_KEY, watchKey, type WatchItem } from '../watch/model'
 import { add, h, type Child } from './dom'
 import { logo } from './logos'
+import { openCoinDetail } from './coin'
 import { alpacaConfigured, onSourcesChanged, sourcesBlock } from './datasource'
 import { liveOf, MARKET_NAME, MARKET_SHORT, price, status, whenLabel, type Live } from './live'
 
@@ -101,7 +102,7 @@ function quoteLine(live: Live, now: Date): Child {
     case 'waiting':
       return h('span', { class: 'dim' }, '读取中…')
     case 'none':
-      return h('span', { class: 'dim' }, '免费来源里没有这个代码')
+      return h('span', { class: 'dim', title: live.reason }, '免费来源里没有这个代码')
   }
 }
 
@@ -125,7 +126,7 @@ function freshness(live: Live, now: Date): string {
     case 'waiting':
       return '等待第一次报价'
     case 'none':
-      return '来源没有返回这个代码'
+      return `没有实时价：${live.reason}`
   }
 }
 
@@ -238,7 +239,9 @@ export function createWatchPage(deps: WatchDeps): WatchPage {
         'div',
         { class: 'w-head' },
         logo(i.market, i.symbol, r.name),
-        deps.lookup
+        i.market === 'CRYPTO'
+          ? h('button', { type: 'button', class: 'w-name', title: '看实时价和 K 线', onClick: () => openCoinDetail(i, r.name) }, nameParts(r))
+          : deps.lookup
           ? h('button', { type: 'button', class: 'w-name', title: '联查这只标的', onClick: () => deps.lookup?.(i.market, i.symbol, r.name === i.symbol ? null : r.name) }, nameParts(r))
           : h('span', { class: 'w-name' }, nameParts(r)),
         h('span', { class: 'w-mark' }, r.touched ? h('span', { class: 'target-tag' }, '实时≤目标') : null),

@@ -72,7 +72,7 @@ test('answers calendars and prices through the network it is given, and asks not
   assert.equal(reply.markets.CRYPTO?.state, 'failed')
   assert.equal(reply.nextMs, 10_000)
   assert.ok(asked.every((u) => /^https:\/\/(www\.szse\.cn|api\.nasdaq\.com|api\.kraken\.com)\//.test(u)))
-  assert.ok(asked.some((u) => u.startsWith('https://api.kraken.com/0/public/Ticker?pair=XBTUSD')))
+  assert.ok(asked.some((u) => u.startsWith('https://api.kraken.com/0/public/Ticker?pair=XXBTZUSD')))
   assert.ok(running.logs.some((l) => l.startsWith('api.kraken.com 1 个代码 1 ms 失败 连不上（域名解析失败）')))
   worker.useNet({ get: httpsGet, now: () => new Date() })
 })

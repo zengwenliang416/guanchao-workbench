@@ -308,10 +308,10 @@ export type Quote = {
   fallback: string | null
 }
 
-/** Per market: not asked (closed), quotes by symbol (a symbol the sources do not carry is absent), or the failure. */
+/** Per market: not asked (closed), quotes by symbol with the reason for each asked symbol that has none, or the failure. */
 export type MarketQuotes =
   | { state: 'closed' }
-  | { state: 'live'; quotes: Record<string, Quote> }
+  | { state: 'live'; quotes: Record<string, Quote>; missing: Record<string, string> }
   | { state: 'failed'; failure: NetFailure; retryAt: string }
 
 export type QuotesReply = { markets: Partial<Record<Market, MarketQuotes>>; nextMs: number }
@@ -353,10 +353,14 @@ export type BarsIndex = { as_of: string | null; items: BarsIndexItem[] }
 /** The 涨跌颜色 setting: by market (A 股 red up, the rest green up), or one rule for all. */
 export type ColorMode = 'by_market' | 'red_up' | 'green_up'
 
-/** `none`: bars/index.json is not there or does not list the symbol. */
+/** Where shown bars came from: a bars file, or Kraken's public candles (each interval with its fetch time; `failure` is the last failed refetch while older candles stand in). */
+export type BarsOrigin = { kind: 'file' } | { kind: 'kraken'; pair: string; fetchedAt: Record<BarInterval, string>; failure: NetFailure | null }
+
+/** `none`: bars/index.json is not there or does not list the symbol, and the symbol is not a coin to fetch. `unavailable`: a coin with no bars file whose candles could not be fetched, and why. */
 export type BarsLoad =
-  | { status: 'ok'; bars: Bars }
+  | { status: 'ok'; bars: Bars; origin: BarsOrigin }
   | { status: 'none' }
+  | { status: 'unavailable'; reason: string }
   | { status: 'missing'; file: string }
   | { status: 'rejected'; file: string; reason: string }
   | { status: 'invalid'; file: string; field: string | null; message: string }
@@ -397,8 +401,11 @@ declare module 'orca' {
     'logos.get': { input: { items: QuoteRequest[] }; output: Record<string, LogoAnswer> }
     /** Names the data files give these codes, keyed `market:SYMBOL`; a code no file names is absent. */
     'names.get': { input: { items: QuoteRequest[] }; output: Record<string, string> }
-    /** The bars for `symbol` as bars/index.json lists it, and the 涨跌颜色 setting. */
-    'bars.get': { input: { symbol: string }; output: BarsReply }
+    /**
+     * The bars for `symbol` as bars/index.json lists it, and the 涨跌颜色 setting. Without a bars file, a coin's
+     * candles come from Kraken: `market` CRYPTO (自选), or `market` null (研究卡片) with a code like `BTC-USD`.
+     */
+    'bars.get': { input: { symbol: string; market: Market | null }; output: BarsReply }
     /** The newest 高股息 file and red-flag index compared with the ones before (summaries kept in the plugin's storage). */
     'history.get': { output: HistoryReply }
     /** Whether an Alpaca key is saved; the key itself never comes back. */

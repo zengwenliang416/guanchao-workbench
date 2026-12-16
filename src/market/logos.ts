@@ -3,6 +3,7 @@
 // source does not know is remembered as having none for a month. The panel gets data URLs only.
 import type { LogoAnswer, Market, QuoteRequest } from '../protocol'
 import type { Getter } from './net'
+import { cryptoCode } from './crypto'
 import { aCode } from './quotes'
 import { errorStatus, SOURCES, urls } from './sources'
 
@@ -17,8 +18,8 @@ export function logoSymbol(market: Market, symbol: string): string | null {
     case 'US':
       return /^[A-Z][A-Z0-9]{0,5}([.-][A-Z])?$/.test(s) ? s.replace('.', '-') : null
     case 'CRYPTO': {
-      const coin = /^([A-Z]{2,6})(?:-?USDT?)?$/.exec(s)?.[1]
-      return coin ? `${coin}USD` : null
+      const coin = cryptoCode(s)?.shown
+      return coin && /^[A-Z]{2,6}$/.test(coin) ? `${coin}USD` : null
     }
     case 'FUT':
       return null

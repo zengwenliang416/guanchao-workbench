@@ -62,6 +62,8 @@ const WATCH = [
   { market: 'US', symbol: 'ZEXA', target: null }
 ]
 const MON_LATER = '2026-12-14T10:30:00+08:00'
+/** Added on a new install for the crypto shots: two Kraken pairs, a USDT pair, and a code Kraken does not have. */
+const CRYPTO_ADDS = [['CRYPTO', 'SOL-USD'], ['CRYPTO', 'BTC-USDT'], ['CRYPTO', 'ETH-USDT'], ['CRYPTO', 'NOSUCHCOIN']]
 
 const SAMPLE_ALERTS = {
   readUpTo: '',
@@ -96,7 +98,9 @@ const SHOTS = [
     { name: 'failed-stale', theme, root: sampleRoot, now: MON_LATER, ui: { tab: 'hidiv', hidiv: { mode: 'all' } }, refuseQuotesAfter: 1, drive: waitFailed },
     { name: 'fix-closed-refused', theme, root: sampleRoot, now: '2026-12-09T14:59:56+08:00', ui: { tab: 'watch' }, store: { watchlist: WATCH }, refuseQuotesFrom: '2026-12-09T15:00:00+08:00', drive: waitClosedRefused },
     { name: 'guide-open', theme, root: sampleRoot, now: WED, ui: { tab: 'hidiv', hidiv: { mode: 'all' } }, drive: openGuide },
-    { name: 'watch-add-crypto', theme, root: sampleRoot, now: WED, ui: { tab: 'watch' }, drive: addWatchItems([['CRYPTO', 'SOL-USD'], ['CRYPTO', 'ETH-USDT']]) },
+    { name: 'watch-add-crypto', theme, root: sampleRoot, now: WED, ui: { tab: 'watch' }, drive: addWatchItems(CRYPTO_ADDS) },
+    { name: 'crypto-quality', theme, root: sampleRoot, now: WED, ui: { tab: 'watch' }, drive: async (cdp) => { await addWatchItems(CRYPTO_ADDS)(cdp); await openQuality(cdp); await cdp.evaluate(`document.querySelector('.w-quality').scrollIntoView({ block: 'start' })`) } },
+    { name: 'coin-kline', theme, root: sampleRoot, now: WED, ui: { tab: 'watch' }, drive: openCoin('CRYPTO:BTC-USD') },
     { name: 'kline-crypto', theme, root: sampleRoot, now: WED, optIn: true, ui: { tab: 'research', research: { file: 'BTC-USD.md', section: null } }, drive: showKline }
   ])
 ].filter((s) => (only ? only.includes(s.name) : !s.optIn))
@@ -180,7 +184,12 @@ function sina(url) {
   return codes.map((c) => `var hq_str_${c}="21480.500,,21470.250,21471.000,21520.000,21400.250,${time},21450.000,21460.000,0,14,15,${day},NAME,0";`).join('\n')
 }
 
-const kraken = () => JSON.stringify({ error: [], result: { XXBTZUSD: { c: ['96880.4', '0.1'] }, XETHZUSD: { c: ['3620.5', '1'] } } })
+const { fakeAssetPairs, fakeOhlc, fakeTicker, krakenEndpoint } = await import('../src/market/kraken-fake.ts')
+
+function kraken(url) {
+  const e = krakenEndpoint(url)
+  return e === 'pairs' ? fakeAssetPairs() : e === 'ticker' ? fakeTicker(url) : fakeOhlc(url, clock)
+}
 
 function fakeGet(url) {
   const host = new URL(url).host
@@ -188,7 +197,7 @@ function fakeGet(url) {
   if (host === 'api.nasdaq.com') return ok(nasdaq())
   if (host === 'qt.gtimg.cn') return ok(tencent(url))
   if (host === 'hq.sinajs.cn') return ok(sina(url))
-  if (host === 'api.kraken.com') return ok(kraken())
+  if (host === 'api.kraken.com') return ok(kraken(url))
   return notFound
 }
 
@@ -368,6 +377,16 @@ function addWatchItems(items) {
     }
     await cdp.until(`!document.querySelector('.w-row[data-key^="CRYPTO:BTC"] .w-quote')?.textContent.includes('读取中')`)
     await cdp.evaluate(`document.querySelector('.w-row[data-key^="CRYPTO:BTC"]').scrollIntoView({ block: 'start' })`)
+  }
+}
+
+/** Clicks the name of the watch row `key` and waits for the detail sheet's chart. */
+function openCoin(key) {
+  return async (cdp) => {
+    await cdp.until(`!!document.querySelector('.w-row[data-key="${key}"] .w-name')`)
+    await cdp.evaluate(`document.querySelector('.w-row[data-key="${key}"] .w-name').click()`)
+    await cdp.until(`!!document.querySelector('.sheet .kl-chart canvas')`)
+    await new Promise((ok) => setTimeout(ok, 700))
   }
 }
 

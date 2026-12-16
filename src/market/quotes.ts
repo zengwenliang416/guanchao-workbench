@@ -3,10 +3,11 @@
 // does not parse, drops that code (counted for the log) instead of reaching the panel.
 import type { Market, Quote } from '../protocol'
 import { ParseError, ZONE, zonedInstant } from './calendar'
+import { BUILTIN_PAIRS, cryptoCode, resolvePair, type PairTable } from './crypto'
 import { DELAY, SOURCES, type Delay, type SourceId } from './sources'
 
-/** How one market's codes are asked for: which source, and each display symbol's code there. */
-export type Plan = { source: SourceId; delay: Delay; codes: Map<string, string> }
+/** How one market's codes are asked for: which source, each display symbol's code there, and why each other symbol is not asked. */
+export type Plan = { source: SourceId; delay: Delay; codes: Map<string, string>; missing: Map<string, string> }
 
 /** 6xxxxx Shanghai, 0/3xxxxx Shenzhen, 4/8/92xxxx Beijing. */
 export function aCode(symbol: string): string | null {
@@ -23,11 +24,8 @@ export function aCode(symbol: string): string | null {
 
 /** CME contracts the Sina feed carries (checked against the live feed: MES and MNQ come back empty). */
 const SINA_FUTURES: Record<string, string> = { ES: 'hf_ES', NQ: 'hf_NQ' }
-/** Kraken's request pair and the key its answer uses for it. */
-export const KRAKEN_PAIRS: Record<string, { pair: string; key: string }> = { BTC: { pair: 'XBTUSD', key: 'XXBTZUSD' }, ETH: { pair: 'ETHUSD', key: 'XETHZUSD' } }
-
-/** The source code for a display symbol, or null when no source here carries it (the panel then shows 无实时价). */
-export function sourceCode(market: Market, symbol: string): string | null {
+/** The source code for a display symbol, or null when no source here carries it (the panel then shows 无实时价). Crypto goes through Kraken's pair table (`resolvePair`). */
+export function sourceCode(market: Exclude<Market, 'CRYPTO'>, symbol: string): string | null {
   const s = symbol.trim().toUpperCase()
   switch (market) {
     case 'A':
@@ -36,8 +34,6 @@ export function sourceCode(market: Market, symbol: string): string | null {
       return /^[A-Z][A-Z0-9]{0,5}$/.test(s) ? `us${s}` : null
     case 'FUT':
       return SINA_FUTURES[/^([A-Z]+)(?:=F|\d!)?$/.exec(s)?.[1] ?? ''] ?? null
-    case 'CRYPTO':
-      return KRAKEN_PAIRS[/^([A-Z]+?)(?:-?USD)?$/.exec(s)?.[1] ?? '']?.pair ?? null
   }
 }
 
@@ -49,7 +45,7 @@ export type QuoteSpec = { sourceCode: string | null; source: string; instrument:
 /** `alpaca`: whether US stocks go to Alpaca IEX first (a key is saved). */
 export function quoteSpec(market: Market, symbol: string, alpaca = false): QuoteSpec {
   const s = symbol.trim().toUpperCase()
-  const code = sourceCode(market, symbol)
+  const code = market === 'CRYPTO' ? null : sourceCode(market, symbol)
   const { source, delay } = SOURCE_OF[market]
   const label = SOURCES[source].label
   const timing = delay.kind === 'delayed' ? `延迟约 ${delay.minutes} 分钟` : '来源称实时'
@@ -69,10 +65,10 @@ export function quoteSpec(market: Market, symbol: string, alpaca = false): Quote
       return { sourceCode: null, source: label, instrument: '没有对应品种', gaps: ['来源只有 NQ、ES 两个 CME 股指期货'] }
     }
     case 'CRYPTO': {
-      const coin = /^([A-Z]+?)(?:-?USDT?)?$/.exec(s)?.[1] ?? s
-      if (code) return { sourceCode: code, source: label, instrument: `${code}：${coin}/USD 美元现货，来源不给成交时间（用抓取时间）`, gaps: ['无法判断来源时间是否停滞'] }
-      if (/USDT$/.test(s) && KRAKEN_PAIRS[coin]) return { sourceCode: null, source: label, instrument: '没有对应品种', gaps: [`请求的是 USDT 计价，来源只有 ${coin}/USD（美元），不拿美元价顶替`] }
-      return { sourceCode: null, source: label, instrument: '没有对应品种', gaps: ['来源只有 BTC、ETH 对美元'] }
+      const c = cryptoCode(s)
+      if (!c) return { sourceCode: null, source: label, instrument: '没有对应品种', gaps: ['不是能识别的加密货币代码（可写 SOL、SOL-USD、SOLUSD、SOL-USDT）'] }
+      const unit = c.quote === 'USD' ? '美元' : 'USDT'
+      return { sourceCode: null, source: label, instrument: `${c.shown}/${c.quote} 现货（${unit}计价），按 Kraken 交易对表找交易对，没有就不取价；来源不给成交时间（用抓取时间）`, gaps: ['无法判断来源时间是否停滞'] }
     }
   }
 }
@@ -94,13 +90,22 @@ const SOURCE_OF: Record<Market, { source: SourceId; delay: Delay }> = {
   CRYPTO: { source: 'kraken', delay: DELAY.kraken }
 }
 
-export function planFor(market: Market, symbols: readonly string[]): Plan {
+/** `pairs`: Kraken's pair table for crypto; the built-in BTC/ETH pairs when none has been fetched. */
+export function planFor(market: Market, symbols: readonly string[], pairs: PairTable = BUILTIN_PAIRS): Plan {
   const codes = new Map<string, string>()
+  const missing = new Map<string, string>()
   for (const symbol of symbols) {
+    if (market === 'CRYPTO') {
+      const r = resolvePair(pairs, symbol)
+      if (r.ok) codes.set(symbol, r.key)
+      else missing.set(symbol, r.reason)
+      continue
+    }
     const code = sourceCode(market, symbol)
     if (code) codes.set(symbol, code)
+    else missing.set(symbol, quoteSpec(market, symbol).gaps[0] ?? '来源没有这个代码')
   }
-  return { ...SOURCE_OF[market], codes }
+  return { ...SOURCE_OF[market], codes, missing }
 }
 
 /** Prices by source code, and how many codes the answer had that did not pass the checks. */
@@ -156,20 +161,18 @@ export function parseSina(text: string): Parsed {
   return { prices, dropped }
 }
 
-/** Kraken `{ error: [], result: { XXBTZUSD: { c: ['47793.4', '0.11'] } } }`: `c[0]` is the last trade. Keyed back to the request pair. */
+/** Kraken `{ error: [], result: { XXBTZUSD: { c: ['47793.4', '0.11'] } } }`: `c[0]` is the last trade, keyed by the pair key the request named. */
 export function parseKraken(text: string): Parsed {
-  const body = JSON.parse(text) as { error?: unknown; result?: Record<string, { c?: unknown }> }
+  const body = JSON.parse(text) as { error?: unknown; result?: Record<string, { c?: unknown } | null> }
   if (!Array.isArray(body?.error)) throw new ParseError('缺少 error 数组')
   if (body.error.length > 0) throw new ParseError(`Kraken 报错：${String(body.error[0]).slice(0, 60)}`)
   if (!body.result || typeof body.result !== 'object') throw new ParseError('缺少 result')
   const prices: Parsed['prices'] = new Map()
   let dropped = 0
-  for (const { pair, key } of Object.values(KRAKEN_PAIRS)) {
-    const entry = body.result[key]
-    if (!entry) continue
-    const price = Array.isArray(entry.c) ? finitePositive(String(entry.c[0])) : null
+  for (const [key, entry] of Object.entries(body.result)) {
+    const price = entry && Array.isArray(entry.c) ? finitePositive(String(entry.c[0])) : null
     if (price === null) dropped++
-    else prices.set(pair, { price, time: null })
+    else prices.set(key, { price, time: null })
   }
   return { prices, dropped }
 }
@@ -192,11 +195,13 @@ export function parseAlpaca(text: string): Parsed {
 /** The Alpaca plan for US symbols: the ticker itself is the code. */
 export function alpacaPlan(symbols: readonly string[]): Plan {
   const codes = new Map<string, string>()
+  const missing = new Map<string, string>()
   for (const symbol of symbols) {
     const s = symbol.trim().toUpperCase()
     if (/^[A-Z][A-Z0-9]{0,5}(\.[A-Z])?$/.test(s)) codes.set(symbol, s)
+    else missing.set(symbol, '不是能识别的美股代码')
   }
-  return { source: 'alpaca', delay: DELAY.alpaca, codes }
+  return { source: 'alpaca', delay: DELAY.alpaca, codes, missing }
 }
 
 export const PARSERS: Record<SourceId, ((text: string) => Parsed) | null> = { tencent: parseTencent, sina: parseSina, kraken: parseKraken, alpaca: parseAlpaca, szse: null, nasdaq: null, fmp: null }
@@ -221,6 +226,13 @@ export function quotesFrom(plan: Plan, parsed: Parsed, fetchedAt: Date): Record<
       fallback: null
     }
   }
+  return out
+}
+
+/** Why each asked symbol has no quote: the plan's reasons, and `来源这次没有返回这个代码` for a code the answer left out. */
+export function missingFrom(plan: Plan, quotes: Record<string, Quote>): Record<string, string> {
+  const out: Record<string, string> = Object.fromEntries(plan.missing)
+  for (const symbol of plan.codes.keys()) if (!quotes[symbol]) out[symbol] = '来源这次没有返回这个代码'
   return out
 }
 

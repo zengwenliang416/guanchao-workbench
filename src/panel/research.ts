@@ -121,7 +121,7 @@ export function createResearchTab(shell: Shell): TabView {
   function klineOf(item: ResearchItem): HTMLElement {
     if (chart?.code !== item.code) {
       chart?.kline.dispose()
-      chart = { code: item.code, kline: createKline(item.code, 'hide') }
+      chart = { code: item.code, kline: createKline(item.code, 'hide', cardMarket(item.code)) }
     }
     return chart.kline.el
   }

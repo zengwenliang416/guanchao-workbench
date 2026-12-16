@@ -12,7 +12,8 @@ type MarketState = { state: 'closed' } | { state: 'live' } | { state: 'failed'; 
 export type Live =
   | { kind: 'waiting' }
   | { kind: 'closed' }
-  | { kind: 'none' }
+  /** The market answered without this code; `reason` says why (the source does not carry it, or left it out this time). */
+  | { kind: 'none'; reason: string }
   | { kind: 'quote'; quote: Quote }
   /** The market is open but the quote's own time has not moved for `lagMs` beyond its delay: shown, never computed from. */
   | { kind: 'stalled'; quote: Quote; lagMs: number }
@@ -26,16 +27,19 @@ export class LiveQuotes {
   private readonly markets = new Map<Market, MarketState>()
   private readonly fresh = new Map<string, Quote>()
   private readonly lastGood = new Map<string, Quote>()
+  private readonly missing = new Map<string, string>()
 
   /** The codes on screen changed: nothing is known about the new set yet. Last good quotes stay as references. */
   reset(): void {
     this.markets.clear()
     this.fresh.clear()
+    this.missing.clear()
   }
 
   apply(reply: QuotesReply): void {
     for (const [market, m] of Object.entries(reply.markets) as [Market, NonNullable<QuotesReply['markets'][Market]>][]) {
       for (const k of [...this.fresh.keys()]) if (k.startsWith(`${market}:`)) this.fresh.delete(k)
+      for (const k of [...this.missing.keys()]) if (k.startsWith(`${market}:`)) this.missing.delete(k)
       if (m.state === 'closed') this.markets.set(market, { state: 'closed' })
       else if (m.state === 'failed')
         this.markets.set(market, { state: 'failed', failure: { market, reason: `${m.failure.source}（${m.failure.host}）${errorStatus(m.failure.error)}`, at: m.failure.at, retryAt: m.retryAt } })
@@ -45,6 +49,7 @@ export class LiveQuotes {
           this.fresh.set(key(market, symbol), quote)
           this.lastGood.set(key(market, symbol), quote)
         }
+        for (const [symbol, reason] of Object.entries(m.missing)) this.missing.set(key(market, symbol), reason)
       }
     }
   }
@@ -67,7 +72,7 @@ export class LiveQuotes {
       return last ? { kind: 'stale', quote: last, failure: m.failure } : { kind: 'failed', failure: m.failure }
     }
     const quote = this.fresh.get(key(market, symbol))
-    if (!quote) return { kind: 'none' }
+    if (!quote) return { kind: 'none', reason: this.missing.get(key(market, symbol)) ?? '来源没有返回这个代码' }
     const lagMs = open ? stalledFor(quote, now) : null
     return lagMs === null ? { kind: 'quote', quote } : { kind: 'stalled', quote, lagMs }
   }

@@ -62,7 +62,7 @@ export function sourcesBlock(open: boolean, toggle: (open: boolean) => void): HT
       h('li', {}, h('b', {}, 'A 股'), ' 腾讯行情（来源称实时）'),
       h('li', {}, h('b', {}, '美股'), configured ? ' Alpaca IEX 实时（单一交易所，免费档）；失败时退回腾讯延迟价并标「备用源」' : ' 腾讯行情，延迟约 15 分钟（没有 Alpaca key）'),
       h('li', {}, h('b', {}, 'CME 期货'), ' 新浪 NQ、ES 连续合约'),
-      h('li', {}, h('b', {}, '加密货币'), ' Kraken BTC/USD、ETH/USD')
+      h('li', {}, h('b', {}, '加密货币'), ' Kraken 上有的币对美元或 USDT（按 Kraken 交易对表，每天更新）；没有 bars 文件时 K 线也从 Kraken 取')
     ),
     h(
       'form',

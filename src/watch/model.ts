@@ -23,6 +23,7 @@ export const LOCAL_NAMES: Record<string, string> = {
   'FUT:NQ': '纳指 100 期货',
   'FUT:ES': '标普 500 期货',
   'CRYPTO:BTC': '比特币',
+  'CRYPTO:XBT': '比特币',
   'CRYPTO:ETH': '以太坊'
 }
 

@@ -12,7 +12,9 @@ import type { AlpacaKey } from './market/sources'
 import { AlertBook } from './alerts/book'
 import { notificationText } from './alerts/model'
 import { HiddenWatch } from './market/watcher'
-import { readWatchlist, WATCH_KEY, watchKey } from './watch/model'
+import { isCryptoCardCode } from './market/crypto'
+import { CryptoBars, PairBook } from './market/cryptoservice'
+import { localName, readWatchlist, WATCH_KEY, watchKey } from './watch/model'
 import { LogoService } from './market/logos'
 import { CalendarService, intervalMs, QuoteService } from './market/service'
 import { COL, hidivAsOf, loadDataset, withColumn, type Dataset } from './hidiv/model'
@@ -165,7 +167,7 @@ async function readBarsFor(dir: string, index: TabLoad<BarsIndex>, symbol: strin
   try {
     const text = await readOptional(where.path)
     if (text === null) return { status: 'missing', file: join(dir, item.file) }
-    return { status: 'ok', bars: readBars(where.path, text, item.symbol) }
+    return { status: 'ok', bars: readBars(where.path, text, item.symbol), origin: { kind: 'file' } }
   } catch (error) {
     return problem(error, where.path)
   }
@@ -349,10 +351,13 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
     return alpaca
   }
+  const krakenPairs = new PairBook({ ...reach, log, store: orca.storage })
+  const cryptoBars = new CryptoBars({ ...reach, log, store: orca.storage, pairs: () => krakenPairs.table(), name: (symbol) => localName('CRYPTO', symbol) })
   const quotes = new QuoteService({
     ...reach,
     log,
     alpacaKey,
+    krakenPairs: () => krakenPairs.table(),
     calendars: async () => (await calendars.info()).calendars,
     interval: async () => intervalMs(await orca.settings.get('quoteIntervalSec'))
   })
@@ -465,10 +470,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     return reply
   })
 
-  orca.panels.handle('bars.get', async ({ symbol }) => {
+  orca.panels.handle('bars.get', async ({ symbol, market }) => {
     const { load } = await get('bars')
     const colors = readColorMode(await orca.settings.get('klineColors'))
-    return { colors, load: await readBarsFor(join(await root(), 'bars'), load, symbol) }
+    const fromFile = await readBarsFor(join(await root(), 'bars'), load, symbol)
+    const coin = market === 'CRYPTO' || (market === null && isCryptoCardCode(symbol))
+    return { colors, load: fromFile.status === 'none' && coin ? await cryptoBars.bars(symbol) : fromFile }
   })
 
   orca.panels.handle('tab.reload', async ({ tab }) => {

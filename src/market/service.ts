@@ -5,7 +5,8 @@
 import type { Calendars, CalendarFeed, Market, MarketQuotes, MarketsInfo, NetError, NetFailure, QuoteRequest, QuotesReply, TradingDays } from '../protocol'
 import { addDays, localDay, marketStatus, mergeDays, ParseError, parseNasdaqMarketInfo, parseSzseMonth, ZONE } from './calendar'
 import type { Getter } from './net'
-import { alpacaPlan, bodyText, PARSERS, planFor, quotesFrom, type Parsed, type Plan } from './quotes'
+import type { PairTable } from './crypto'
+import { alpacaPlan, bodyText, missingFrom, PARSERS, planFor, quotesFrom, type Parsed, type Plan } from './quotes'
 import { alpacaHeaders, errorStatus, SOURCES, urls, type AlpacaKey, type Source, type SourceId } from './sources'
 
 export type Store = { get(key: string): Promise<unknown>; set(key: string, value: never): Promise<void> }
@@ -21,7 +22,7 @@ function logLine(source: Source, what: string, ms: number, outcome: string): str
 }
 
 /** GET and read one source; parse failures come back typed like network ones. */
-async function read<T>(deps: Deps, source: Source, url: string, what: string, parse: (text: string) => T, auth: Record<string, string> = {}): Promise<{ ok: true; value: T } | { ok: false; error: NetError }> {
+export async function read<T>(deps: Deps, source: Source, url: string, what: string, parse: (text: string) => T, auth: Record<string, string> = {}): Promise<{ ok: true; value: T } | { ok: false; error: NetError }> {
   const got = await deps.get(url, { route: source.route, headers: { ...source.headers, ...auth }, timeoutMs: source.timeoutMs })
   const via = got.via === 'proxy' ? ' 经代理' : ''
   if (!got.ok) {
@@ -40,7 +41,7 @@ async function read<T>(deps: Deps, source: Source, url: string, what: string, pa
   }
 }
 
-const failureOf = (source: Source, error: NetError, at: Date): NetFailure => ({ source: source.label, host: source.host, error, at: at.toISOString() })
+export const failureOf = (source: Source, error: NetError, at: Date): NetFailure => ({ source: source.label, host: source.host, error, at: at.toISOString() })
 
 // ---- calendars -----------------------------------------------------------------------------
 
@@ -176,6 +177,8 @@ export type QuoteDeps = Deps & {
   interval: () => Promise<number>
   /** The saved Alpaca key, or null when none is saved; read on every US request so saving or clearing takes effect at once. */
   alpacaKey: () => Promise<AlpacaKey | null>
+  /** Kraken's pair table for crypto codes (the built-in BTC/ETH pairs until one is fetched). */
+  krakenPairs: () => Promise<PairTable>
 }
 
 export class QuoteService {
@@ -218,14 +221,14 @@ export class QuoteService {
         const stand = await this.from(planFor('US', symbols), interval, null)
         if (stand.state !== 'live') return stand
         const why = `Alpaca ${errorStatus(viaAlpaca.failure.error)}，改用腾讯延迟价`
-        return { state: 'live', quotes: Object.fromEntries(Object.entries(stand.quotes).map(([k, q]) => [k, { ...q, fallback: why }])) }
+        return { ...stand, quotes: Object.fromEntries(Object.entries(stand.quotes).map(([k, q]) => [k, { ...q, fallback: why }])) }
       }
     }
-    return this.from(planFor(market, symbols), interval, null)
+    return this.from(planFor(market, symbols, market === 'CRYPTO' ? await this.deps.krakenPairs() : undefined), interval, null)
   }
 
   private async from(plan: Plan, interval: number, key: AlpacaKey | null): Promise<MarketQuotes> {
-    if (plan.codes.size === 0) return { state: 'live', quotes: {} }
+    if (plan.codes.size === 0) return { state: 'live', quotes: {}, missing: Object.fromEntries(plan.missing) }
     const s = this.state(plan.source)
     const codes = [...new Set(plan.codes.values())]
     const fresh = () => codes.every((c) => (s.cache.get(c)?.at ?? -Infinity) > this.deps.now().getTime() - interval + 1000)
@@ -237,7 +240,8 @@ export class QuoteService {
       if (s.failure) return { state: 'failed', failure: s.failure, retryAt: new Date(s.until).toISOString() }
     }
     const parsed: Parsed = { prices: new Map(codes.flatMap((c) => (s.cache.has(c) ? [[c, s.cache.get(c)!]] : []))), dropped: 0 }
-    return { state: 'live', quotes: quotesFrom(plan, parsed, new Date(Math.max(...codes.map((c) => s.cache.get(c)?.at ?? 0)))) }
+    const quotes = quotesFrom(plan, parsed, new Date(Math.max(...codes.map((c) => s.cache.get(c)?.at ?? 0))))
+    return { state: 'live', quotes, missing: missingFrom(plan, quotes) }
   }
 
   private async fetch(id: SourceId, codes: string[], s: SourceState, interval: number, key: AlpacaKey | null): Promise<void> {

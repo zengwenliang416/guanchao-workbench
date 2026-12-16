@@ -4,6 +4,7 @@ import { isTradingDayOf, marketStatus, parseNasdaqMarketInfo, parseSzseMonth } f
 import { LiveQuotes } from './livestate'
 import type { Getter, GetResult } from './net'
 import { QuotePoller } from './poller'
+import { BUILTIN_PAIRS } from './crypto'
 import { liveYield, parseKraken, parseSina, parseTencent, planFor } from './quotes'
 import { CalendarService, QuoteService } from './service'
 
@@ -75,14 +76,14 @@ test('reads quotes and drops prices that are not positive', () => {
   const s = parseSina('var hq_str_hf_ES="6120.5,,6118.25,6119.75,6131.5,6102.375,19:33:48,6110.5,6112.75,0,14,15,2026-12-08,NAME,0";\nvar hq_str_hf_MES="";\nvar hq_str_hf_NQ="-1,,,,,,19:33:53,,,,,,2026-12-08,NAME,0";')
   assert.deepEqual([Object.fromEntries(s.prices), s.dropped], [{ hf_ES: { price: 6120.5, time: '2026-12-08T19:33:48+08:00' } }, 1])
   const k = parseKraken('{"error":[],"result":{"XXBTZUSD":{"c":["47793.4","0.1"]},"XETHZUSD":{"c":["NaN","1"]}}}')
-  assert.deepEqual([Object.fromEntries(k.prices), k.dropped], [{ XBTUSD: { price: 47793.4, time: null } }, 1])
+  assert.deepEqual([Object.fromEntries(k.prices), k.dropped], [{ XXBTZUSD: { price: 47793.4, time: null } }, 1])
   assert.throws(() => parseTencent('<html>blocked</html>'), /腾讯/)
 })
 
 test('maps display symbols to source codes; others have none', () => {
   assert.deepEqual([...planFor('A', ['900001', '009001', '839901', 'X']).codes], [['900001', 'sh900001'], ['009001', 'sz009001'], ['839901', 'bj839901']])
   assert.deepEqual([...planFor('FUT', ['ES=F', 'NQ=F', 'MES=F', 'RB0']).codes], [['ES=F', 'hf_ES'], ['NQ=F', 'hf_NQ']])
-  assert.deepEqual([...planFor('CRYPTO', ['BTC-USD', 'ETH', 'DOGE']).codes], [['BTC-USD', 'XBTUSD'], ['ETH', 'ETHUSD']])
+  assert.deepEqual([...planFor('CRYPTO', ['BTC-USD', 'ETH', 'DOGE']).codes], [['BTC-USD', 'XXBTZUSD'], ['ETH', 'XETHZUSD']])
 })
 
 test('recomputes the dividend yield from the live price', () => {
@@ -104,7 +105,7 @@ const ok = (text: string): GetResult => ({ ok: true, body: Buffer.from(text), ms
 
 function quoteService(now: { t: Date }, get: Getter, calendars: Calendars = NONE) {
   const logs: string[] = []
-  const service = new QuoteService({ get, now: () => now.t, log: (l) => logs.push(l), calendars: async () => calendars, interval: async () => 15_000, alpacaKey: async () => null })
+  const service = new QuoteService({ get, now: () => now.t, log: (l) => logs.push(l), calendars: async () => calendars, interval: async () => 15_000, alpacaKey: async () => null, krakenPairs: async () => BUILTIN_PAIRS })
   return { service, logs }
 }
 
@@ -179,7 +180,7 @@ function poller(state: { visible: boolean; open: boolean }) {
   const replies: QuotesReply[] = []
   const timers: { fn: () => void; ms: number }[] = []
   const p = new QuotePoller({
-    request: async (items) => (asked.push(items), { markets: { A: { state: 'live', quotes: {} } }, nextMs: 15_000 }),
+    request: async (items) => (asked.push(items), { markets: { A: { state: 'live', quotes: {}, missing: {} } }, nextMs: 15_000 }),
     visible: () => state.visible,
     isOpen: () => state.open,
     schedule: (fn, ms) => {
@@ -224,9 +225,9 @@ test('mixed markets: each judged on its own trading days, so an A-share holiday 
 test('after one good reply a refused request turns prices stale: no live number, no derived metrics; the next good reply restores them', async () => {
   const quote: Quote = { price: 28, time: '2026-12-09T10:00:00+08:00', timeFromSource: true, source: '腾讯', delayMinutes: 0, fallback: null }
   const answers: (() => Promise<QuotesReply>)[] = [
-    async () => ({ markets: { A: { state: 'live', quotes: { '900001': quote } } }, nextMs: 15_000 }),
+    async () => ({ markets: { A: { state: 'live', quotes: { '900001': quote }, missing: {} } }, nextMs: 15_000 }),
     async () => Promise.reject(Object.assign(new Error('worker gone'), { code: 'unavailable' })),
-    async () => ({ markets: { A: { state: 'live', quotes: { '900001': { ...quote, price: 27.5, time: '2026-12-09T10:01:00+08:00' } } } }, nextMs: 15_000 })
+    async () => ({ markets: { A: { state: 'live', quotes: { '900001': { ...quote, price: 27.5, time: '2026-12-09T10:01:00+08:00' } }, missing: {} } }, nextMs: 15_000 })
   ]
   const live = new LiveQuotes()
   const timers: (() => void)[] = []
@@ -275,7 +276,7 @@ test('a market that closed is applied as closed before the request, so a refused
     request: async (items) => {
       if (refuse) throw Object.assign(new Error('refused'), { code: 'unavailable' })
       const markets: QuotesReply['markets'] = {}
-      for (const i of items) markets[i.market] = { state: 'live', quotes: { [i.symbol]: quote(i.market === 'A' ? 28 : 90_000) } }
+      for (const i of items) markets[i.market] = { state: 'live', quotes: { [i.symbol]: quote(i.market === 'A' ? 28 : 90_000) }, missing: {} }
       return { markets, nextMs: 15_000 }
     },
     visible: () => true,
@@ -324,16 +325,17 @@ test('trading plan: CME futures follow the local CME table, not the NYSE holiday
 
 test('quote quality: USD is not USDT and a continuous contract is not an expiry month; a quote whose own time stops moving while open pauses the target', async () => {
   const { quoteSpec } = await import('./quotes')
-  assert.deepEqual([quoteSpec('CRYPTO', 'BTC-USD').sourceCode, quoteSpec('CRYPTO', 'BTC-USDT').sourceCode], ['XBTUSD', null])
-  assert.match(quoteSpec('CRYPTO', 'ETH-USDT').gaps[0], /USDT/)
+  assert.match(quoteSpec('CRYPTO', 'ETH-USDT').instrument, /^ETH\/USDT 现货（USDT计价）/)
+  assert.match(quoteSpec('CRYPTO', 'XBT').instrument, /^BTC\/USD 现货（美元计价）/)
   assert.deepEqual([quoteSpec('FUT', 'NQ=F').sourceCode, quoteSpec('FUT', 'NQZ26').sourceCode], ['hf_NQ', null])
   assert.match(quoteSpec('FUT', 'NQ=F').instrument, /连续合约/)
   assert.match(quoteSpec('FUT', 'NQZ26').gaps[0], /到期月/)
-  assert.equal(planFor('CRYPTO', ['BTC-USDT']).codes.size, 0)
+  const usdt = planFor('CRYPTO', ['BTC-USDT'])
+  assert.deepEqual([usdt.codes.size, usdt.missing.get('BTC-USDT')], [0, 'Kraken 没有 BTC/USDT 交易对，只有 BTC/USD（美元），不拿美元价顶替（Kraken 交易对表还没取到，暂时只认 BTC、ETH 对美元）'])
 
   const live = new LiveQuotes()
   const q = (time: string, timeFromSource = true): Quote => ({ price: 21000, time, timeFromSource, source: '新浪期货', delayMinutes: 0, fallback: null })
-  live.apply({ markets: { FUT: { state: 'live', quotes: { 'NQ=F': q('2026-12-09T10:00:00+08:00') } }, CRYPTO: { state: 'live', quotes: { BTC: q('2026-12-09T10:00:00+08:00', false) } } }, nextMs: 15_000 })
+  live.apply({ markets: { FUT: { state: 'live', quotes: { 'NQ=F': q('2026-12-09T10:00:00+08:00') }, missing: {} }, CRYPTO: { state: 'live', quotes: { BTC: q('2026-12-09T10:00:00+08:00', false) }, missing: {} } }, nextMs: 15_000 })
   assert.equal(live.of('FUT', 'NQ=F', true, at('2026-12-09T10:04:00+08:00')).kind, 'quote')
   const stuck = live.of('FUT', 'NQ=F', true, at('2026-12-09T10:06:00+08:00'))
   assert.equal(stuck.kind, 'stalled')
@@ -351,7 +353,7 @@ test('US prices: with a saved key Alpaca IEX first (key only in headers); withou
       if (url.includes('alpaca')) return alpacaOk ? { ok: true, body: Buffer.from(JSON.stringify({ trades: { ZEXB: { p: 214.5, t: '2026-12-08T15:00:01.123456789Z', s: 1, x: 'V', i: 1, c: [], z: 'C' } } })), ms: 1, via: 'proxy' } : { ok: false, error: { kind: 'http', status: 403, retryAfterMs: null }, ms: 1, via: 'proxy' }
       return { ok: true, body: Buffer.from(tencentBody), ms: 1, via: 'direct' }
     }
-    const service = new QuoteService({ get, now: () => now, log: (l) => logs.push(l), calendars: async () => NONE, interval: async () => 15_000, alpacaKey: async () => key })
+    const service = new QuoteService({ get, now: () => now, log: (l) => logs.push(l), calendars: async () => NONE, interval: async () => 15_000, alpacaKey: async () => key, krakenPairs: async () => BUILTIN_PAIRS })
     const reply = await service.quotes([{ market: 'US', symbol: 'ZEXB' }])
     const m = reply.markets.US
     return { seen, logs, quote: m?.state === 'live' ? m.quotes.ZEXB : null }

@@ -27,7 +27,7 @@ test('panel closed: only watch items with a target are asked, once a minute; a c
     quotes: async (items, every): Promise<QuotesReply> => {
       asked.push(items)
       assert.equal(every, HIDDEN_WATCH_MS)
-      return { markets: { FUT: { state: 'live', quotes: { 'NQ=F': quote(state.price) } }, A: { state: 'closed' } }, nextMs: every }
+      return { markets: { FUT: { state: 'live', quotes: { 'NQ=F': quote(state.price) }, missing: {} }, A: { state: 'closed' } }, nextMs: every }
     },
     observe: (seen) => book.observe(seen),
     unread: async () => (await book.view()).unread,

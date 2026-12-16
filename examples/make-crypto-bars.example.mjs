@@ -1,4 +1,6 @@
-// 示例骨架：用交易所的公开 K 线接口生成面板「K 线」要的文件，写进 <数据根目录>/bars/：
+// 示例骨架：想自己存文件、离线用时，把交易所公开 K 线接口的数据存成面板「K 线」读的文件。
+// 不跑这个脚本也行：数据目录里没有某个币的 bars 文件时，插件会自己从 Kraken 公开行情取它的日线和周线；
+// 有文件时面板优先读文件。写进 <数据根目录>/bars/：
 //   bars/CRYPTO_<代码>.json  一个币的周线和日线
 //   bars/index.json          K 线索引；已有的条目保留，同一个 symbol 的条目换成新的
 // 用法：node examples/make-crypto-bars.example.mjs <数据根目录> [--pair XBTUSD] [--symbol BTC-USD] [--name 比特币]

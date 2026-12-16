@@ -197,7 +197,7 @@ function liveTitle(live: Live): string {
     case 'failed':
       return `${clockOf(live.failure.at)} 获取失败：${live.failure.reason}`
     case 'none':
-      return '免费公开接口里没有这个代码的实时价'
+      return `免费公开接口里没有这个代码的实时价：${live.reason}`
     case 'waiting':
     case 'closed':
       return ''

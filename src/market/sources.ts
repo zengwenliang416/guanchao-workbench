@@ -47,7 +47,11 @@ export const SOURCES: Record<SourceId, Source> = {
   tencent: { id: 'tencent', label: '腾讯行情', host: 'qt.gtimg.cn', route: 'direct', headers: { 'user-agent': UA }, timeoutMs: 6000 },
   /** 新浪外盘期货 hq.sinajs.cn `hf_ES` / `hf_NQ`: CME E-mini S&P 500 and Nasdaq 100. Refuses requests without a Sina referer. */
   sina: { id: 'sina', label: '新浪期货', host: 'hq.sinajs.cn', route: 'direct', headers: { 'user-agent': UA, referer: 'https://finance.sina.com.cn/' }, timeoutMs: 6000 },
-  /** Kraken public ticker: last trade of BTC/USD and ETH/USD; no quote time, so the fetch time stands in. */
+  /**
+   * Kraken public market data, no key: the pair table `/0/public/AssetPairs` (which coins it has against USD
+   * and USDT), the ticker `/0/public/Ticker` (last trade; no quote time, so the fetch time stands in) and
+   * daily and weekly candles `/0/public/OHLC`. Requests carry only pair codes and the interval.
+   */
   kraken: { id: 'kraken', label: 'Kraken', host: 'api.kraken.com', route: 'system-proxy', headers: { 'user-agent': UA, accept: 'application/json' }, timeoutMs: 8000 },
   /**
    * Financial Modeling Prep company logos, `/image-stock/<symbol>.png`, free and without a key: US
@@ -78,6 +82,8 @@ export const urls = {
   tencent: (codes: readonly string[]) => `https://${SOURCES.tencent.host}/q=${codes.join(',')}`,
   sina: (codes: readonly string[]) => `https://${SOURCES.sina.host}/list=${codes.join(',')}`,
   kraken: (pairs: readonly string[]) => `https://${SOURCES.kraken.host}/0/public/Ticker?pair=${pairs.join(',')}`,
+  krakenPairs: () => `https://${SOURCES.kraken.host}/0/public/AssetPairs`,
+  krakenOhlc: (pair: string, minutes: number) => `https://${SOURCES.kraken.host}/0/public/OHLC?pair=${encodeURIComponent(pair)}&interval=${minutes}`,
   alpaca: (symbols: readonly string[]) => `https://${SOURCES.alpaca.host}/v2/stocks/trades/latest?symbols=${encodeURIComponent(symbols.join(','))}&feed=iex`,
   fmpLogo: (symbol: string) => `https://${SOURCES.fmp.host}/image-stock/${encodeURIComponent(symbol)}.png`
 }

@@ -225,6 +225,8 @@ tbody.failed .name { font-weight: 500; }
 .sheet-head { position: sticky; top: 0; background: var(--bg); padding: 16px 16px 12px; border-bottom: 1px solid var(--rule); }
 .sheet-head .name { font-size: 18px; }
 .sheet-head .sub { display: flex; gap: 10px; align-items: center; margin-top: 4px; color: var(--dim); }
+.sheet-head .coin-sub { flex-wrap: wrap; row-gap: 2px; }
+.coin-body .kl { border-bottom: 0; }
 .sheet-head .close { position: absolute; right: 12px; top: 12px; }
 .badge { font-size: 11px; font-weight: 700; }
 .badge.pass { color: var(--fg); }

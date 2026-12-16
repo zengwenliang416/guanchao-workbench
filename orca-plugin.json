@@ -3,7 +3,7 @@
   "id": "guanchao-workbench",
   "name": "观潮投研工作台",
   "version": "1.0.0",
-  "description": "只读展示你自己准备的投研数据文件：高股息筛选、研究卡片、宏观日历与仪表盘、电话会文字稿与总结，附 K 线图和财报红旗；跨市场自选可设目标价，到价时提醒（可发系统通知，面板关着时可在后台每分钟取价）。数据格式见 docs/data-format.md。后台只联网读取交易所交易日历、盘中实时价和公司标志（免费公开接口，请求里只带代码；美股可用自己的 Alpaca key 取 IEX 实时价，key 存在插件 secrets）。不调用交易接口，不写数据目录，不提供投资建议。",
+  "description": "只读展示你自己准备的投研数据文件：高股息筛选、研究卡片、宏观日历与仪表盘、电话会文字稿与总结，附 K 线图和财报红旗；跨市场自选可设目标价，到价时提醒（可发系统通知，面板关着时可在后台每分钟取价）。数据格式见 docs/data-format.md。后台只联网读取交易所交易日历、盘中实时价、公司标志，以及加密货币的 Kraken 交易对表和日线、周线 K 线（数据目录没有 bars 文件时；免费公开接口，请求里只带代码或交易对；美股可用自己的 Alpaca key 取 IEX 实时价，key 存在插件 secrets）。不调用交易接口，不写数据目录，不提供投资建议。",
   "engines": {
     "orca": ">=1.4.291"
   },
@@ -25,7 +25,7 @@
       {
         "key": "dataRoot",
         "title": "数据根目录",
-        "description": "各标签页读其中的 hidiv/、research/、macro/、calls/ 子目录，K 线图读 bars/，财报红旗读 redflags/。格式见插件仓库的 docs/data-format.md。~ 表示主目录。",
+        "description": "各标签页读其中的 hidiv/、research/、macro/、calls/ 子目录，K 线图读 bars/（加密货币没有文件时从 Kraken 公开行情取），财报红旗读 redflags/。格式见插件仓库的 docs/data-format.md。~ 表示主目录。",
         "type": "string",
         "default": "~/guanchao-data",
         "placeholder": "~/guanchao-data"

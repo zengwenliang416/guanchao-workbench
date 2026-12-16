@@ -1,14 +1,16 @@
-// The K-line chart under 研究卡片's header: candles and volume in two panes of one
-// lightweight-charts chart, so they share the time axis, zoom and crosshair. The bars
-// come from the worker (bars/ under the data root); nothing here loads an address. This module
+// The K-line chart under 研究卡片's header and in a coin's 自选 detail: candles and volume in two
+// panes of one lightweight-charts chart, so they share the time axis, zoom and crosshair. The bars
+// come from the worker (bars/ under the data root, or Kraken's candles for a coin with no bars
+// file); nothing here loads an address. This module
 // owns the charts on the page: it redraws them when the bars or the theme change.
 import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, CrosshairMode, HistogramSeries, LineStyle, type IChartApi, type ISeriesMarkersPluginApi, type MouseEventParams, type Time } from '../vendor/lightweight-charts.mjs'
 import { redUp } from '../bars/model'
 import { candleData, partialMarkers, upDown, volumeData } from '../bars/view'
 import { MARKET_ZH, zh } from '../shared/known'
-import type { BarInterval, BarSeries, Bars, BarsReply } from '../protocol'
+import type { BarInterval, BarSeries, Bars, BarsOrigin, BarsReply, Market } from '../protocol'
 import { formatTime } from '../shared/time'
 import { failure, shortPath } from './common'
+import { whenLabel } from './live'
 import { h } from './dom'
 
 /** Bars shown before any zoom: about a year of each interval. */
@@ -113,8 +115,18 @@ function showRecent(chart: IChartApi, count: number, interval: BarInterval): voi
   chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, count - span) - LEFT_GAP, to: count - 1 + RIGHT_GAP })
 }
 
-/** The block for `symbol` (as 研究卡片 shows it); bars/index.json decides which file that is. */
-export function createKline(symbol: string, whenNone: WhenNone): Kline {
+/** Where the bars came from and when, for the line under the chart. */
+function originParts(origin: BarsOrigin, bars: Bars, interval: BarInterval): HTMLElement[] {
+  if (origin.kind === 'file') return [h('span', {}, '来源 数据文件'), bars.as_of ? h('span', {}, `文件生成 ${formatTime(bars.as_of)}`) : null, bars.source ? h('span', {}, `文件写的来源 ${bars.source}`) : null].filter(Boolean) as HTMLElement[]
+  return [
+    h('span', { title: `交易对 ${origin.pair}` }, `来源 ${bars.source ?? 'Kraken'} ${origin.pair}`),
+    h('span', { title: origin.fetchedAt[interval] }, `${INTERVAL_ZH[interval]}取于 ${whenLabel(new Date(origin.fetchedAt[interval]))}（北京时间）`),
+    ...(origin.failure ? [h('span', { class: 'kl-partial', title: `${origin.failure.source}（${origin.failure.host}）` }, `重新取数失败，显示的是之前取到的数据`)] : [])
+  ]
+}
+
+/** The block for `symbol`; bars/index.json decides which file that is. `market` CRYPTO (or null with a code like BTC-USD) lets the worker fetch a coin's candles when no file has them. */
+export function createKline(symbol: string, whenNone: WhenNone, market: Market | null): Kline {
   const el = h('section', { class: 'kl', 'aria-label': `${symbol} K 线` })
   let load: Load = { state: 'loading' }
   let interval: BarInterval = 'weekly'
@@ -128,7 +140,7 @@ export function createKline(symbol: string, whenNone: WhenNone): Kline {
   async function fetchBars(): Promise<void> {
     const ask = ++asking
     try {
-      const reply = await orca.plugin.request('bars.get', { symbol })
+      const reply = await orca.plugin.request('bars.get', { symbol, market })
       if (ask !== asking) return
       load = { state: 'done', reply }
     } catch (error) {
@@ -234,6 +246,7 @@ export function createKline(symbol: string, whenNone: WhenNone): Kline {
       el.hidden = got.status === 'none' && whenNone === 'hide'
       el.dataset.state = got.status
       if (got.status === 'none') el.replaceChildren(head(null), note('暂无 K 线数据'))
+      else if (got.status === 'unavailable') el.replaceChildren(head(null), note('暂无 K 线数据', h('span', {}, got.reason)))
       else if (got.status === 'missing') el.replaceChildren(head(null), note('暂无 K 线数据', h('code', {}, `index.json 列了 ${shortPath(got.file)}，但文件不存在`)))
       else if (got.status === 'rejected') el.replaceChildren(head(null), note('不打开这个 K 线文件', h('span', {}, got.reason), h('code', {}, got.file)))
       else
@@ -256,8 +269,7 @@ export function createKline(symbol: string, whenNone: WhenNone): Kline {
       h('span', {}, `${INTERVAL_ZH[interval]}共 ${s.t.length} 根`),
       (span = h('span', { class: 'kl-span' })),
       s.t.length > 0 ? h('span', { title: '最后一根 K 线的日期；文件价和实时报价的时间各自另标' }, `图表截止 ${s.t[s.t.length - 1]}`) : null,
-      bars.as_of ? h('span', {}, `文件生成 ${formatTime(bars.as_of)}`) : null,
-      bars.source ? h('span', {}, `来源 ${bars.source}`) : null,
+      ...originParts(got.origin, bars, interval),
       s.last_partial ? h('span', { class: 'kl-partial' }, `最后一根${interval === 'weekly' ? '本周' : '当天'}未完成`) : null
     )
     el.replaceChildren(head(bars), legend, canvasHost, meta)

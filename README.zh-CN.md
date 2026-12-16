@@ -69,7 +69,7 @@ orca plugin install ./guanchao-workbench
 
 <img src="docs/images/research.webp" alt="研究卡片：财报红旗表和卡片正文" width="330">
 
-**K 线**：研究卡片里的周线、日线图，读 `bars/` 下的文件；最后一根没走完时半透明并标「未完成」。
+**K 线**：研究卡片里的周线、日线图，读 `bars/` 下的文件；最后一根没走完时半透明并标「未完成」。加密货币的 K 线也能从自选打开，没有 bars 文件时从 Kraken 取（见[加密货币的 K 线](#加密货币的-k-线)）。
 
 <img src="docs/images/kline.webp" alt="研究卡片里的周线 K 线和成交量" width="330">
 
@@ -179,129 +179,115 @@ node examples/make-hidiv.example.mjs examples/hidiv-input.example.csv ~/workbenc
 
 ## 接入 BTC 和其他加密货币
 
-### 现在的实时价从哪里来
+Kraken 上有对美元或 USDT 交易对的币，直接加进自选就能取到价，不用改代码。
 
-| 项目 | 现在的实际行为 |
+### 实时价从哪里来
+
+| | 行为 |
 |---|---|
-| 来源 | Kraken 公开行情接口 `https://api.kraken.com/0/public/Ticker?pair=…`，取最新成交价（`c[0]`） |
-| 品种 | 只有 BTC/USD 和 ETH/USD（`src/market/quotes.ts` 的 `KRAKEN_PAIRS`） |
-| 代码写法 | `BTC`、`BTCUSD`、`BTC-USD`、`ETH`、`ETHUSD`、`ETH-USD`，不分大小写；`XBT` 不认 |
-| USDT 计价 | `BTC-USDT`、`ETH-USDT` 不取价：来源只有美元价，面板不拿美元价顶替 USDT 价，显示「免费来源里没有这个代码」 |
-| key | 不需要。请求里只有交易对代码 |
+| 来源 | Kraken 公开接口：先取交易对表 `https://api.kraken.com/0/public/AssetPairs`，再用 Ticker `https://api.kraken.com/0/public/Ticker?pair=…` 取最新成交价（`c[0]`） |
+| 品种 | Kraken 上还在交易的、对美元或 USDT 的交易对 |
+| 代码写法 | `SOL`、`SOL-USD`、`SOLUSD`（不写计价就是美元）、`SOL-USDT`、`SOLUSDT`，大小写都行。`BTC` 和 `XBT` 是同一个币，`DOGE` 和 `XDG` 也是（后者是 Kraken 自己的写法） |
+| USDT 交易对 | `BTC-USDT` 取 Kraken 的 BTC/USDT。Kraken 只有美元交易对时，这一行显示「免费来源里没有这个代码」，悬停提示写明原因；不拿美元价冒充 USDT 价 |
+| 交易对表 | 第一次用到时取，之后最多每 24 小时取一次，存在插件存储里。取失败时继续用上一份（30 分钟后再试）；第一份到手之前只认 BTC/USD、ETH/USD |
+| key | 不需要。请求里只带 Kraken 的交易对代码 |
 | 网络 | 走系统代理（`HTTPS_PROXY`/`ALL_PROXY`，否则 macOS 系统代理），超时 8 秒 |
-| 频率 | 面板可见时按设置「实时价刷新间隔」取价（默认 15 秒，最少 10 秒）；所有加密代码合成一次请求；比间隔新的价直接用缓存 |
-| 失败 | 退避：间隔 × 2^连续失败次数，最长 5 分钟；服务器给了 Retry-After 且更长时按它；失败期间显示旧价或「获取失败」 |
-| 时间 | Kraken 不给成交时间，面板显示「抓取」时间；所以无法判断来源是否停滞 |
-| 交易时间 | 加密货币按全天交易，不看日历、不休市（数据文件的「过期」判断仍按周一到周五计） |
-| 提醒 | Kraken 价算实时价，参与到价提醒和后台盯价 |
+| 频率 | 面板可见时按「实时价刷新间隔」（默认 15 秒，最少 10 秒）；所有加密货币合成一次请求；刷新间隔内重复请求用缓存 |
+| 失败 | 退避：间隔 × 2^连续失败次数，最长 5 分钟，服务器给了更长的 Retry-After 时按它；期间这一行显示旧价或「获取失败」 |
+| 时间 | Kraken 不给成交时间，面板显示抓取时间（「抓取」），无法判断来源是否停滞 |
+| 交易时间 | 加密货币全天交易，不查日历、不会显示休市（数据文件的过期判断仍按周一到周五算） |
+| 提醒 | Kraken 价算实时价，参与到价提醒和面板关着时的盯价 |
 
-加密货币的报价来源目前是写在代码里的，没有设置项可以换。
+### 在自选里加一个币
 
-### 在自选里加 BTC、ETH
+1. 打开「自选」。新装的插件已经有 `BTC-USD` 和 `ETH-USD`。
+2. 在页面底部「添加自选」里，市场选「加密货币」，代码填 `SOL-USD`、`BTC-USDT` 这类，目标价可空，点「添加」。
+3. 几秒内这一行会显示 Kraken 的价格和抓取时间。要到价提醒，在这一行的「目标」框里填价格。
 
-1. 打开「自选」页。新装的插件已经列着 `BTC-USD` 和 `ETH-USD`；删过的话在页面最下面的「添加自选」重新加。
-2. 「添加自选」里市场选「加密货币」，代码填 `BTC-USD`（或 `ETH-USD`），目标价可空，点「添加」。
-3. 新的一行出现在列表里，几秒内显示 Kraken 的价格和抓取时间。想要到价提醒，在这一行的「目标」里填价格。
+Kraken 没有的代码也能加进来，这一行显示「免费来源里没有这个代码」，悬停（或展开「行情质量」）能看到原因，比如下图的 `NOSUCHCOIN`（价格是合成数据）：
 
-来源里没有的代码也能加进去，只是那一行显示「免费来源里没有这个代码」，比如下图的 `SOL-USD` 和 `ETH-USDT`：
+<img src="docs/images/watch-crypto.webp" alt="自选：SOL-USD、BTC-USDT、ETH-USDT 有 Kraken 价，NOSUCHCOIN 显示免费来源里没有这个代码" width="330">
 
-<img src="docs/images/watch-crypto.webp" alt="自选页：BTC-USD 和 ETH-USD 有 Kraken 价格，SOL-USD 和 ETH-USDT 显示免费来源里没有这个代码" width="330">
+<img src="docs/images/crypto-reason.webp" alt="行情质量：每个加密货币代码的交易对和计价币种；NOSUCHCOIN 没有价格，因为 Kraken 没有 NOSUCHCOIN/USD 交易对" width="330">
 
 ### 加密货币的 K 线
 
-K 线**只从数据文件读**，面板不会联网取 K 线。K 线目前只显示在研究卡片里，所以要看 BTC 的 K 线需要两样东西：
+在自选里点一个币的名字，打开它的详情：实时价和 K 线（周线、日线可切换）。研究卡片的 `code` 写成带横线和计价的币代码（`BTC-USD`、`SOL-USDT`）时，卡片里显示同一份 K 线。
 
-1. `bars/index.json` 里有一项 `symbol` 是 `BTC-USD`、`market` 是 `CRYPTO`，以及它指向的 K 线文件。格式见 [docs/data-format.md](docs/data-format.md#k-线bars)：`weekly` 和 `daily` 两组列式数组 `t`、`o`、`h`、`l`、`c`、`v`，`t` 是 `YYYY-MM-DD`、从早到晚，`last_partial` 为 `true` 时最后一根标「未完成」。
-2. `research/index.json` 里有一张 `code` 为 `BTC-USD` 的卡片（内容随你写）。
+- **有文件先用文件。** 数据目录的 `bars/index.json` 列了这个代码时，读那个文件（格式见 [docs/data-format.md](docs/data-format.md#k-线bars)），图下方写「来源 数据文件」。
+- **没有文件时由后台从 Kraken 取**：`https://api.kraken.com/0/public/OHLC?pair=<交易对>&interval=1440`（日线）和 `interval=10080`（周线），各最多 720 根，最后一根标「未完成」。日线 10 分钟内、周线 1 小时内不重取，都存在插件存储里。失败时退避（1 分钟起翻倍，最长 1 小时），继续显示上次取到的 K 线。图下方写「来源 Kraken 公开行情」、交易对和这一周期的取数时间（北京时间），重新取数失败时会标出来。
+- A 股、美股、期货的 K 线照旧只读 bars 文件。
 
-示例脚本 [`examples/make-crypto-bars.example.mjs`](examples/make-crypto-bars.example.mjs) 用 Kraken 的公开 K 线接口 `https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=1440`（日线；周线 `interval=10080`）生成第 1 步的文件。它不带任何 key，请求里只有交易对和周期；应答每根是 `[开盘时间秒, 开, 高, 低, 收, 均价, 成交量, 笔数]`，脚本把它映射成面板的格式，最后一根标成未完成，并在 `bars/index.json` 里加上（或替换）这一项，其余条目保留。
+<img src="docs/images/kline-crypto.webp" alt="从自选打开的 BTC-USD 详情：周线，来源 Kraken 公开行情和取数时间（合成数据）" width="330">
+
+**想自己存文件、离线用时**，示例脚本 [`examples/make-crypto-bars.example.mjs`](examples/make-crypto-bars.example.mjs) 从同一个 OHLC 接口取一个币的 K 线，存成 bars 文件并加进 `bars/index.json`（已有条目保留）。文件优先，之后图表就显示你的文件。
 
 ```sh
 node examples/make-crypto-bars.example.mjs ~/workbench-demo --pair XBTUSD --symbol BTC-USD --name 比特币
-# 需要代理时（Node 24 起）：NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://127.0.0.1:<端口> node examples/make-crypto-bars.example.mjs …
-# 不联网、改读事先存好的接口应答 <目录>/1440.json 和 <目录>/10080.json：加 --from-dir <目录>
+# 走代理（Node 24 起）：NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://127.0.0.1:<端口> node examples/make-crypto-bars.example.mjs …
+# 不联网，读事先存下的应答 <目录>/1440.json 和 <目录>/10080.json：加 --from-dir <目录>
 ```
 
-然后在 `~/workbench-demo/research/index.json` 里加一张卡：
+换别的交易所时，只改脚本里的 `fetchOhlc`（地址、周期参数）和 `toSeries`（字段位置）。
 
-```json
-{ "code": "BTC-USD", "name": "比特币", "updated": "2026-12-09", "one_liner": null, "file": "BTC-USD.md" }
+### 进阶：换一个来源
+
+Kraken 覆盖了大多数币。想改从别的交易所取加密货币的价，所有来源集中在 `src/market/sources.ts`，但取价还要改 `quotes.ts` 和 `service.ts`：
+
+| 文件 | 改什么 |
+|---|---|
+| `src/market/sources.ts` | `SourceId` 加一个 id；`SOURCES` 加一项（`label`、`host`、`route`、`headers`、`timeoutMs`）；`DELAY` 写明实时还是延迟几分钟；`urls` 加拼地址的函数，只把代码拼进去 |
+| `src/market/quotes.ts` | `planFor` 的 `CRYPTO` 分支把显示代码换成来源的代码（现在是按 Kraken 交易对表，`src/market/crypto.ts` 的 `resolvePair`），认不出时记下原因；写一个 `parse…` 函数，返回 `{ prices, dropped }`；在 `PARSERS` 里登记；把 `SOURCE_OF.CRYPTO` 指向新来源；改 `quoteSpec` 的说明文字 |
+| `src/market/service.ts` | `QuoteService` 的 `fetch` 里按 id 选地址的那一行，加上新来源 |
+| 测试 | 在 `src/market/market.test.ts` 加解析测试；替换 Kraken 时，`src/market/crypto.test.ts` 和 `src/worker.test.ts` 里断言请求 `api.kraken.com` 的测试也要改 |
+
+要遵守的约束：
+- **请求里只带代码**：不带账号、机器信息或任何 key；`headers` 只放通用的 `user-agent`、`accept`。需要 key 的来源要像 Alpaca 那样存进插件 secrets，那是另一回事。
+- **境外地址走系统代理**：`route: 'system-proxy'`；`direct` 只用于中国大陆的地址。
+- **失败退避**：不用自己写。解析函数遇到格式不对就 `throw new ParseError(…)`，HTTP 错误、超时、解析失败都会由 `QuoteService` 统一退避（最长 5 分钟）并显示「获取失败」。
+- **在入口检查数据**：价格不是正的有限数就丢弃（`dropped++`）；来源给成交时间就转成 ISO 时间，不给就填 `null`，面板显示抓取时间。
+
+最小示例（假想的来源 `api.example.com`，应答 `{ data: [{ symbol: 'BTCUSDT', price: '…', time: <毫秒> }] }`，换成你要接的接口）：
+
+```ts
+// sources.ts
+export type SourceId = 'szse' | 'nasdaq' | 'tencent' | 'sina' | 'kraken' | 'fmp' | 'alpaca' | 'mycrypto'
+// SOURCES 里加：
+mycrypto: { id: 'mycrypto', label: '我的加密来源', host: 'api.example.com', route: 'system-proxy', headers: { 'user-agent': UA, accept: 'application/json' }, timeoutMs: 8000 },
+// DELAY 的类型和内容里加 'mycrypto'：
+mycrypto: { kind: 'realtime' },
+// urls 里加：
+mycrypto: (codes: readonly string[]) => `https://${SOURCES.mycrypto.host}/v1/ticker?symbols=${encodeURIComponent(codes.join(','))}`,
+
+// quotes.ts：planFor 的 CRYPTO 分支
+if (market === 'CRYPTO') {
+  const s = symbol.trim().toUpperCase()
+  if (/^[A-Z0-9]{2,10}-?USDT?$/.test(s)) codes.set(symbol, s.replace('-', ''))
+  else missing.set(symbol, '不是这个来源认得的代码')
+  continue
+}
+// SOURCE_OF
+CRYPTO: { source: 'mycrypto', delay: DELAY.mycrypto }
+// 解析函数，并在 PARSERS 里加 mycrypto: parseMyCrypto
+export function parseMyCrypto(text: string): Parsed {
+  const body = JSON.parse(text) as { data?: { symbol?: unknown; price?: unknown; time?: unknown }[] }
+  if (!Array.isArray(body?.data)) throw new ParseError('缺少 data 数组')
+  const prices: Parsed['prices'] = new Map()
+  let dropped = 0
+  for (const row of body.data) {
+    const price = finitePositive(String(row.price))
+    const time = typeof row.time === 'number' && Number.isFinite(row.time) ? new Date(row.time).toISOString() : null
+    if (typeof row.symbol !== 'string' || price === null) dropped++
+    else prices.set(row.symbol, { price, time })
+  }
+  return { prices, dropped }
+}
+
+// service.ts：QuoteService.fetch 里
+const url = id === 'tencent' ? urls.tencent(codes) : id === 'sina' ? urls.sina(codes) : id === 'alpaca' ? urls.alpaca(codes) : id === 'mycrypto' ? urls.mycrypto(codes) : urls.kraken(codes)
 ```
 
-并新建 `~/workbench-demo/research/BTC-USD.md`（随便写一个 `#` 标题即可）。研究卡片里选这张卡，就能看到 K 线（下图用合成的 K 线数据拍摄）：
-
-<img src="docs/images/kline-crypto.webp" alt="BTC-USD 研究卡片里的周线 K 线，来源 Kraken OHLC（合成数据）" width="330">
-
-换别的交易所时只改脚本里的 `fetchOhlc`（地址和周期参数）和 `toSeries`（字段位置）。
-
-### 来源里没有的币
-
-面板显示「免费来源里没有这个代码」时，可以：
-
-1. **换代码写法**。现在只认 BTC、ETH 对美元，写成 `BTC-USD` / `ETH-USD` 这类；`XBT`、`BTC-USDT`、`BTC/USD` 都取不到（`/` 在添加时就会被拒绝）。
-2. **给 Kraken 加一个币**（最小改动）。Kraken 有这个币的美元交易对时，只要在 `src/market/quotes.ts` 的 `KRAKEN_PAIRS` 里加一项：`pair` 是请求用的交易对，`key` 是应答 `result` 里的键（两者可能不同，例如 BTC 是 `XBTUSD` 和 `XXBTZUSD`；可以先请求一次 `https://api.kraken.com/0/public/Ticker?pair=<交易对>` 看应答）。
-
-   ```ts
-   export const KRAKEN_PAIRS: Record<string, { pair: string; key: string }> = {
-     BTC: { pair: 'XBTUSD', key: 'XXBTZUSD' },
-     ETH: { pair: 'ETHUSD', key: 'XETHZUSD' },
-     SOL: { pair: 'SOLUSD', key: 'SOLUSD' }
-   }
-   ```
-
-   改完 `SOL`、`SOL-USD`、`SOLUSD` 都会取 Kraken 的 SOL/USD。顺手改掉同一文件 `quoteSpec` 里「来源只有 BTC、ETH 对美元」这句，和 `src/panel/datasource.ts`「数据源」列表里的「Kraken BTC/USD、ETH/USD」；想显示中文名，在 `src/watch/model.ts` 的 `LOCAL_NAMES` 加 `'CRYPTO:SOL'`。
-3. **接一个新来源**。所有来源集中在 `src/market/sources.ts`，但取价还要改 `quotes.ts` 和 `service.ts`：
-
-   | 文件 | 改什么 |
-   |---|---|
-   | `src/market/sources.ts` | `SourceId` 加一个 id；`SOURCES` 加一项（`label`、`host`、`route`、`headers`、`timeoutMs`）；`DELAY` 写明实时还是延迟几分钟；`urls` 加拼地址的函数，只把代码拼进去 |
-   | `src/market/quotes.ts` | `sourceCode` 的 `CRYPTO` 分支把显示代码换成来源的代码，认不出时返回 `null`；写一个 `parse…` 函数，返回 `{ prices, dropped }`；在 `PARSERS` 里登记；把 `SOURCE_OF.CRYPTO` 指向新来源；改 `quoteSpec` 的说明文字 |
-   | `src/market/service.ts` | `QuoteService` 的 `fetch` 里按 id 选地址的那一行，加上新来源 |
-   | 测试 | 在 `src/market/market.test.ts` 加解析测试；替换 Kraken 时，`src/worker.test.ts` 里断言请求 `api.kraken.com` 的两行也要改 |
-
-   要遵守的约束：
-   - **请求里只带代码**：不带账号、机器信息或任何 key；`headers` 只放通用的 `user-agent`、`accept`。需要 key 的来源要像 Alpaca 那样存进插件 secrets，那是另一回事。
-   - **境外地址走系统代理**：`route: 'system-proxy'`；`direct` 只用于中国大陆的地址。
-   - **失败退避**：不用自己写。解析函数遇到格式不对就 `throw new ParseError(…)`，HTTP 错误、超时、解析失败都会由 `QuoteService` 统一退避（最长 5 分钟）并显示「获取失败」。
-   - **在入口检查数据**：价格不是正的有限数就丢弃（`dropped++`）；来源给成交时间就转成 ISO 时间，不给就填 `null`，面板显示抓取时间。
-
-   最小示例（假想的来源 `api.example.com`，应答 `{ data: [{ symbol: 'BTCUSDT', price: '…', time: <毫秒> }] }`，换成你要接的接口）：
-
-   ```ts
-   // sources.ts
-   export type SourceId = 'szse' | 'nasdaq' | 'tencent' | 'sina' | 'kraken' | 'fmp' | 'alpaca' | 'mycrypto'
-   // SOURCES 里加：
-   mycrypto: { id: 'mycrypto', label: '我的加密来源', host: 'api.example.com', route: 'system-proxy', headers: { 'user-agent': UA, accept: 'application/json' }, timeoutMs: 8000 },
-   // DELAY 的类型和内容里加 'mycrypto'：
-   mycrypto: { kind: 'realtime' },
-   // urls 里加：
-   mycrypto: (codes: readonly string[]) => `https://${SOURCES.mycrypto.host}/v1/ticker?symbols=${encodeURIComponent(codes.join(','))}`,
-
-   // quotes.ts：sourceCode 的 CRYPTO 分支
-   case 'CRYPTO':
-     return /^[A-Z0-9]{2,10}-?USDT?$/.test(s) ? s.replace('-', '') : null
-   // SOURCE_OF
-   CRYPTO: { source: 'mycrypto', delay: DELAY.mycrypto }
-   // 解析函数，并在 PARSERS 里加 mycrypto: parseMyCrypto
-   export function parseMyCrypto(text: string): Parsed {
-     const body = JSON.parse(text) as { data?: { symbol?: unknown; price?: unknown; time?: unknown }[] }
-     if (!Array.isArray(body?.data)) throw new ParseError('缺少 data 数组')
-     const prices: Parsed['prices'] = new Map()
-     let dropped = 0
-     for (const row of body.data) {
-       const price = finitePositive(String(row.price))
-       const time = typeof row.time === 'number' && Number.isFinite(row.time) ? new Date(row.time).toISOString() : null
-       if (typeof row.symbol !== 'string' || price === null) dropped++
-       else prices.set(row.symbol, { price, time })
-     }
-     return { prices, dropped }
-   }
-
-   // service.ts：QuoteService.fetch 里
-   const url = id === 'tencent' ? urls.tencent(codes) : id === 'sina' ? urls.sina(codes) : id === 'alpaca' ? urls.alpaca(codes) : id === 'mycrypto' ? urls.mycrypto(codes) : urls.kraken(codes)
-   ```
-
-   `SOURCE_OF` 是「一个市场一个来源」。上面的写法是把加密货币整体换到新来源；要两个来源并存（比如 USD 走 Kraken、USDT 走新来源），得像美股的 Alpaca 那样在 `QuoteService` 的 `market()` 里按代码拆成两个 `Plan` 再合并结果，改动会大一些。新来源也记得写进本文的「联网」一节。
+`SOURCE_OF` 是「一个市场一个来源」。上面的写法是把加密货币的实时价整体换到新来源（没有 bars 文件时 K 线仍从 Kraken 取）；要两个来源并存（比如 USD 走 Kraken、USDT 走新来源），得像美股的 Alpaca 那样在 `QuoteService` 的 `market()` 里按代码拆成两个 `Plan` 再合并结果，改动会大一些。新来源也记得写进本文的「联网」一节。
 
 ## 联网
 
@@ -309,11 +295,12 @@ node examples/make-crypto-bars.example.mjs ~/workbench-demo --pair XBTUSD --symb
 
 - 交易日历：深交所、Nasdaq（每个北京日最多一次，缓存在插件存储里）。
 - 实时价：A 股和美股用腾讯（美股延迟约 15 分钟），期货用新浪，加密货币用 Kraken。只在面板可见且该市场交易时请求，失败时退避。
+- 加密货币还会取 Kraken 的交易对表（最多每 24 小时一次），以及数据目录里没有 bars 文件的币的日线、周线（只在打开它的 K 线时取，日线最多每 10 分钟、周线每小时一次），缓存在插件存储里。
 - 美股实时价也可以用你自己的 Alpaca 免费 key（IEX 单一交易所的最新成交）：在「自选 → 数据源」里粘贴 Key ID 和 Secret。key 只存在插件的 secrets 里（系统钥匙串），不进存储、设置和日志。
 - 公司标志：Financial Modeling Prep 的公开图片，按代码取，缓存在插件存储里；取不到时显示首字。
 - 设置「面板关着时继续盯价」开着时（默认开），面板关着也会每分钟给设了目标价的自选取一次价，用来发到价提醒。
 
-境外接口走系统代理（`scutil --proxy` 或 `HTTPS_PROXY`）。K 线和其他数据文件都不联网，只读数据目录。
+境外接口走系统代理（`scutil --proxy` 或 `HTTPS_PROXY`）。数据文件都只读数据目录、不联网；唯一的例外是数据目录里没有 bars 文件的加密货币 K 线。
 
 ## 开发
 
@@ -330,7 +317,7 @@ node scripts/offline-shots.mjs shots/   # 完全离线、用 fixtures 拍每页�
 
 `scripts/preview.mjs` 在无头 Chrome 里用真实 worker 渲染面板，`scripts/checks/` 下是配合它的界面检查脚本，用法写在各文件开头。
 
-本文的截图用 `node scripts/offline-shots.mjs <目录> --width 440 --height 900 --only <名字>` 拍摄，再转成 webp 放进 `docs/images/`。示例脚本生成的那几张加 `--root <数据根目录>`，拍按上面步骤生成好的目录（`kline-crypto` 只在 `--only` 点名时才拍，需要该目录里有 `BTC-USD` 的卡片和 K 线）。
+本文的截图用 `node scripts/offline-shots.mjs <目录> --width 440 --height 900 --only <名字>` 拍摄，再转成 webp 放进 `docs/images/`。示例脚本生成的那几张加 `--root <数据根目录>`，拍按上面步骤生成好的目录（`kline-crypto` 只在 `--only` 点名时才拍，需要该目录里有 `BTC-USD` 的卡片）。本节的加密货币截图是 `watch-add-crypto`、`crypto-quality` 和 `coin-kline`，由 `src/market/kraken-fake.ts` 里 Kraken 形状的合成应答驱动。
 
 ## 许可证
 
