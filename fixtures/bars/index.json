@@ -1,0 +1,29 @@
+{
+  "as_of": "2026-12-09T15:00:00+08:00",
+  "items": [
+    {
+      "symbol": "NQ=F",
+      "name": "纳指100期货",
+      "market": "FUT",
+      "file": "FUT_NQ_F.json"
+    },
+    {
+      "symbol": "900001",
+      "name": "示例能源",
+      "market": "A",
+      "file": "A_900001.json"
+    },
+    {
+      "symbol": "QOVR",
+      "name": "示例芯片",
+      "market": "US",
+      "file": "US_QOVR.json"
+    },
+    {
+      "symbol": "009001",
+      "name": "示例电器",
+      "market": "A",
+      "file": "A_009001.json"
+    }
+  ]
+}

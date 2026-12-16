@@ -1,0 +1,24 @@
+[
+  {
+    "ticker": "QOVR",
+    "period": "FY27Q3",
+    "call_date": "2026-11-17",
+    "file": "QOVR_FY27Q3.md",
+    "generated_at": "2026-12-09T00:38:49-05:00",
+    "summary_file": "QOVR_FY27Q3.summary.md"
+  },
+  {
+    "ticker": "QOVR",
+    "period": "FY27Q2",
+    "call_date": "2026-08-26",
+    "file": "QOVR_FY27Q2.md",
+    "generated_at": "2026-12-08T22:00:00-05:00"
+  },
+  {
+    "ticker": "XX",
+    "period": "FY26Q1",
+    "call_date": "2026-05-01",
+    "file": "../research/900001.md",
+    "generated_at": null
+  }
+]

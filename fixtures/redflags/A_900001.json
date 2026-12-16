@@ -1,0 +1,63 @@
+{
+  "symbol": "900001",
+  "name": "示例能源",
+  "market": "A",
+  "as_of": "2026-12-08T20:00:00+08:00",
+  "fiscal_basis": "FY2021–FY2025",
+  "checks": [
+    {
+      "key": "cfo_ni_5y",
+      "name": "近5年累计净现比",
+      "value": 1.5821635,
+      "threshold": "< 0.6",
+      "status": "ok",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2021",
+        "FY2022",
+        "FY2023",
+        "FY2024",
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "ar_growth",
+      "name": "应收增速 − 营收增速",
+      "value": 0.027789633,
+      "threshold": "> 0.15",
+      "status": "ok",
+      "detail": "",
+      "periods": [
+        "FY2024",
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "debt_cost",
+      "name": "有息负债 / 净资产",
+      "value": 0.82285207,
+      "threshold": "> 1.5",
+      "status": "ok",
+      "detail": "新电站并表后",
+      "periods": [
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "related_party",
+      "name": "关联交易占营收",
+      "value": 0.064648913,
+      "threshold": "> 5%",
+      "status": "unknown_status",
+      "detail": "状态值不在约定里，显示原文",
+      "periods": [
+        "FY2025"
+      ],
+      "source": "示例年报"
+    }
+  ],
+  "flag_count": 0
+}

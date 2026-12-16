@@ -1,0 +1,90 @@
+{
+  "symbol": "ZEXA",
+  "name": "示例汽车",
+  "market": "US",
+  "as_of": "2026-12-08T20:00:00+08:00",
+  "fiscal_basis": "FY2021–FY2025 + TTM",
+  "checks": [
+    {
+      "key": "cfo_ni_5y",
+      "name": "近5年累计净现比",
+      "value": 1.4869377,
+      "threshold": "< 0.6",
+      "status": "ok",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2021",
+        "FY2022",
+        "FY2023",
+        "FY2024",
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "ar_growth",
+      "name": "应收增速 − 营收增速",
+      "value": 0.16855627,
+      "threshold": "> 0.15",
+      "status": "flag",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2024",
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "inventory_days",
+      "name": "存货周转天数变化",
+      "value": 9.0020469,
+      "threshold": "> 15 天",
+      "status": "review",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2024",
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "goodwill_equity",
+      "name": "商誉 / 净资产",
+      "value": 0.033802916,
+      "threshold": "> 0.45",
+      "status": "ok",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "capex_dep",
+      "name": "资本开支 / 折旧",
+      "value": 2.2561471,
+      "threshold": "> 3",
+      "status": "ok",
+      "detail": "扩产期，仍在阈值内",
+      "periods": [
+        "FY2021",
+        "FY2022",
+        "FY2023",
+        "FY2024",
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "related_party",
+      "name": "关联交易占营收",
+      "value": null,
+      "threshold": "> 5%",
+      "status": "na",
+      "detail": "示例：没有该披露项，需读年报附注",
+      "periods": [],
+      "source": null
+    }
+  ],
+  "flag_count": 1
+}

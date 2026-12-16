@@ -1,0 +1,40 @@
+{
+  "as_of": "2026-12-08T20:00:00+08:00",
+  "items": [
+    {
+      "symbol": "ZEXA",
+      "name": "示例汽车",
+      "market": "US",
+      "file": "US_ZEXA.json",
+      "flag_count": 1
+    },
+    {
+      "symbol": "009001",
+      "name": "示例电器",
+      "market": "A",
+      "file": "A_009001.json",
+      "flag_count": 2
+    },
+    {
+      "symbol": "900001",
+      "name": "示例能源",
+      "market": "A",
+      "file": "A_900001.json",
+      "flag_count": 0
+    },
+    {
+      "symbol": "009002",
+      "name": "示例制药",
+      "market": "A",
+      "file": "A_009002.json",
+      "flag_count": 2
+    },
+    {
+      "symbol": "009003",
+      "name": "示例银行",
+      "market": "A",
+      "file": "A_009003.json",
+      "flag_count": 0
+    }
+  ]
+}

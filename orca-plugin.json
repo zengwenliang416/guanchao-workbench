@@ -1,0 +1,97 @@
+{
+  "manifestVersion": 2,
+  "id": "guanchao-workbench",
+  "name": "观潮投研工作台",
+  "version": "1.0.0",
+  "description": "只读展示你自己准备的投研数据文件：高股息筛选、研究卡片、宏观日历与仪表盘、电话会文字稿与总结，附 K 线图和财报红旗；跨市场自选可设目标价，到价时提醒（可发系统通知，面板关着时可在后台每分钟取价）。数据格式见 docs/data-format.md。后台只联网读取交易所交易日历、盘中实时价和公司标志（免费公开接口，请求里只带代码；美股可用自己的 Alpaca key 取 IEX 实时价，key 存在插件 secrets）。不调用交易接口，不写数据目录，不提供投资建议。",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "workbench",
+        "title": "观潮投研工作台",
+        "icon": "bar-chart-3",
+        "entry": "src/panel.ts",
+        "ui": "html",
+        "whenHidden": "keep"
+      }
+    ],
+    "settings": [
+      {
+        "key": "dataRoot",
+        "title": "数据根目录",
+        "description": "各标签页读其中的 hidiv/、research/、macro/、calls/ 子目录，K 线图读 bars/，财报红旗读 redflags/。格式见插件仓库的 docs/data-format.md。~ 表示主目录。",
+        "type": "string",
+        "default": "~/guanchao-data",
+        "placeholder": "~/guanchao-data"
+      },
+      {
+        "key": "quoteIntervalSec",
+        "title": "实时价刷新间隔（秒）",
+        "description": "面板可见且对应市场在交易时，每隔这么久拉一次实时价；最小 10 秒。出错或被限流时自动拉长。",
+        "type": "integer",
+        "default": 15,
+        "minimum": 10,
+        "maximum": 600
+      },
+      {
+        "key": "klineColors",
+        "title": "涨跌颜色",
+        "description": "K 线图蜡烛和成交量柱的配色。按市场：A 股红涨绿跌，美股、期货、加密货币绿涨红跌。",
+        "type": "string",
+        "default": "by_market",
+        "enum": [
+          "by_market",
+          "red_up",
+          "green_up"
+        ],
+        "enumLabels": [
+          "按市场",
+          "统一红涨绿跌",
+          "统一绿涨红跌"
+        ]
+      },
+      {
+        "key": "notifySystem",
+        "title": "系统通知",
+        "description": "有新提醒（自选里设了目标价的标的首次跌到或回到目标价）时，另发一条系统通知。通知只写条数、标的名和提醒类型，不写代码、价格或目标价。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "watchWhenHidden",
+        "title": "面板关着时继续盯价",
+        "description": "面板关着（或没打开）时，后台每 60 秒给自选里设了目标价的标的取一次价，只在该市场交易时取，失败时退避；触价和恢复照常提醒，状态栏显示未读提醒数和最后取价时间。关掉后面板关着时不取价。",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "watch",
+        "text": "观潮",
+        "icon": "bell",
+        "tooltip": "观潮投研工作台：未读提醒和面板关着时的盯价"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "secrets:own"
+    }
+  ]
+}

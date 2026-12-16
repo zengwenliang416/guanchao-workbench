@@ -1,0 +1,75 @@
+{
+  "symbol": "009001",
+  "name": "示例电器",
+  "market": "A",
+  "as_of": "2026-12-08T20:00:00+08:00",
+  "fiscal_basis": "FY2021–FY2025",
+  "checks": [
+    {
+      "key": "cfo_ni_5y",
+      "name": "近5年累计净现比",
+      "value": 0.55905237,
+      "threshold": "< 0.6",
+      "status": "flag",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2021",
+        "FY2022",
+        "FY2023",
+        "FY2024",
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "ar_growth",
+      "name": "应收增速 − 营收增速",
+      "value": 0.2123333,
+      "threshold": "> 0.15",
+      "status": "flag",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2024",
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "other_receivables",
+      "name": "其他应收 / 总资产",
+      "value": 0.0082007019,
+      "threshold": "> 0.05",
+      "status": "ok",
+      "detail": "",
+      "periods": [
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "goodwill_equity",
+      "name": "商誉 / 净资产",
+      "value": 0.063643621,
+      "threshold": "> 0.45",
+      "status": "ok",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2025"
+      ],
+      "source": "示例年报"
+    },
+    {
+      "key": "audit",
+      "name": "审计意见",
+      "value": null,
+      "threshold": "非标",
+      "status": "review",
+      "detail": "示例数值，仅用于展示格式",
+      "periods": [
+        "FY2025"
+      ],
+      "source": "示例年报"
+    }
+  ],
+  "flag_count": 2
+}

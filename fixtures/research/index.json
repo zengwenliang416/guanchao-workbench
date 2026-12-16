@@ -1,0 +1,30 @@
+[
+  {
+    "code": "900001",
+    "name": "示例能源",
+    "updated": "2026-12-08",
+    "one_liner": "虚构的水电运营商：现金流稳定，分红逐年提高。",
+    "file": "900001.md"
+  },
+  {
+    "code": "ZEXA",
+    "name": "示例汽车",
+    "updated": "2026-12-07",
+    "one_liner": "虚构的电动车厂商：储能业务增长快，汽车利润率下行；应收红旗待解释。",
+    "file": "ZEXA.md"
+  },
+  {
+    "code": "009001",
+    "name": "示例电器",
+    "updated": "2026-12-05",
+    "one_liner": "虚构的家电厂商：放在子目录里的卡片。",
+    "file": "cards/009001.md"
+  },
+  {
+    "code": "999999",
+    "name": "越界示例",
+    "updated": "2026-12-01",
+    "one_liner": "file 指向 research 目录以外，插件拒绝打开。",
+    "file": "../macro/calendar_latest.json"
+  }
+]

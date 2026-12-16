@@ -1,0 +1,41 @@
+{
+  "ticker": "QOVR",
+  "period": "FY27Q3",
+  "call_date": "2026-11-17",
+  "source_url": "https://example.com/calls/qovr-fy27q3",
+  "duration_sec": 30,
+  "model": "示例转写模型",
+  "generated_at": "2026-12-09T00:38:49-05:00",
+  "segments": [
+    {
+      "start": 0,
+      "end": 3,
+      "text": "All lines have been placed on mute.",
+      "section": "operator"
+    },
+    {
+      "start": 4,
+      "end": 9,
+      "text": "Good afternoon and welcome. Starforge is ramping.",
+      "section": "prepared"
+    },
+    {
+      "start": 10,
+      "end": 14,
+      "text": "Starforge demand is strong. STARFORGE again.",
+      "section": "qa"
+    },
+    {
+      "start": 15,
+      "end": 17,
+      "text": "Your next question comes from Example Securities.",
+      "section": "operator"
+    },
+    {
+      "start": 18,
+      "end": 20,
+      "text": "Thank you all.",
+      "section": "closing"
+    }
+  ]
+}
