@@ -19,7 +19,7 @@ const root = resolve(rootArg.replace(/^~(?=\/|$)/, homedir()))
 
 /**
  * 你的筛选规则。每条：
- * - key：写进 hidiv_latest.json 的 thresholds。用面板认识的键（见 README「高股息」一节）会显示成中文标签，
+ * - key：写进 hidiv_latest.json 的 thresholds。用面板认识的键（见 README.zh-CN.md「高股息」一节）会显示成中文标签，
  *   比如 dividend_yield_ttm_min 显示为「股息率TTM ≥ x%」；别的键原样显示为「键：值」。
  * - column：拿哪一列比；op：'>=' 或 '<='；value：和多少比。
  * 数值全是占位（0 和 1 等于不筛），换成你自己的。规则可以增删。
