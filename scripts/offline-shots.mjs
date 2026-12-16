@@ -3,10 +3,14 @@
 // below (never a real request), the page's clock is fixed, every page request other than this
 // script's own server is failed over the DevTools protocol, and Orca's theme variables are set to
 // the values of Orca's default light and dark themes.
-// Usage: node scripts/offline-shots.mjs <out-dir> [--width 360] [--height 960] [--only <name>[,<name>]]
+// Usage: node scripts/offline-shots.mjs <out-dir> [--width 360] [--height 960] [--only <name>[,<name>]] [--root <data root>]
 // Needs Google Chrome at the usual macOS path.
-// Each shot is <out-dir>/<name>-<theme>-<width>.png; the list is SHOTS below.
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+// Each shot is <out-dir>/<name>-<theme>-<width>.png; the list is SHOTS below. Shots marked `optIn` run
+// only when `--only` names them.
+// `--root` copies that data root instead of fixtures/ (a 高股息 JSON is added only when it has none),
+// for shots of files made by the README's example scripts; `kline-crypto` needs a research card and
+// bars for BTC-USD there.
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { register } from 'node:module'
@@ -38,13 +42,15 @@ const opt = (name, fallback) => {
 const width = Number(opt('width', '360'))
 const height = Number(opt('height', '960'))
 const only = opt('only', null)?.split(',') ?? null
+const rootArg = opt('root', null)
 mkdirSync(outDir, { recursive: true })
 
 /** fixtures/ as one data root, with a JSON beside the 高股息 CSV. */
 const sampleRoot = mkdtempSync(join(tmpdir(), 'workbench-shots-'))
-cpSync(join(repo, 'fixtures'), sampleRoot, { recursive: true })
-writeFileSync(join(sampleRoot, 'hidiv', 'hidiv_latest.json'), JSON.stringify({ run_at: '2026-12-08T18:00:00+08:00', thresholds: { dividend_yield_ttm_min: 0.055, min_avg3y_yield: 0.05, payout_ratio_min: 0.25, payout_ratio_max: 0.85, debt_ratio_max: 0.65, consecutive_years_min: 3, market_cap_min_yi: 60, min_fcf_dividend_coverage: 1.2 } }))
-const emptyRoot = mkdtempSync(join(tmpdir(), 'workbench-empty-'))
+cpSync(rootArg ? resolve(rootArg) : join(repo, 'fixtures'), sampleRoot, { recursive: true })
+if (!existsSync(join(sampleRoot, 'hidiv', 'hidiv_latest.json'))) writeFileSync(join(sampleRoot, 'hidiv', 'hidiv_latest.json'), JSON.stringify({ run_at: '2026-12-08T18:00:00+08:00', thresholds: { dividend_yield_ttm_min: 0.055, min_avg3y_yield: 0.05, payout_ratio_min: 0.25, payout_ratio_max: 0.85, debt_ratio_max: 0.65, consecutive_years_min: 3, market_cap_min_yi: 60, min_fcf_dividend_coverage: 1.2 } }))
+/** A data root that does not exist, as on a new install; the panel shows it as ~/guanchao-data. */
+const emptyRoot = '/home/me/guanchao-data'
 
 const WED = '2026-12-09T10:30:00+08:00'
 const WATCH = [
@@ -89,9 +95,11 @@ const SHOTS = [
     { name: 'missing', theme, root: emptyRoot, now: WED, ui: { tab: 'hidiv' } },
     { name: 'failed-stale', theme, root: sampleRoot, now: MON_LATER, ui: { tab: 'hidiv', hidiv: { mode: 'all' } }, refuseQuotesAfter: 1, drive: waitFailed },
     { name: 'fix-closed-refused', theme, root: sampleRoot, now: '2026-12-09T14:59:56+08:00', ui: { tab: 'watch' }, store: { watchlist: WATCH }, refuseQuotesFrom: '2026-12-09T15:00:00+08:00', drive: waitClosedRefused },
-    { name: 'guide-open', theme, root: sampleRoot, now: WED, ui: { tab: 'hidiv', hidiv: { mode: 'all' } }, drive: openGuide }
+    { name: 'guide-open', theme, root: sampleRoot, now: WED, ui: { tab: 'hidiv', hidiv: { mode: 'all' } }, drive: openGuide },
+    { name: 'watch-add-crypto', theme, root: sampleRoot, now: WED, ui: { tab: 'watch' }, drive: addWatchItems([['CRYPTO', 'SOL-USD'], ['CRYPTO', 'ETH-USDT']]) },
+    { name: 'kline-crypto', theme, root: sampleRoot, now: WED, optIn: true, ui: { tab: 'research', research: { file: 'BTC-USD.md', section: null } }, drive: showKline }
   ])
-].filter((s) => !only || only.includes(s.name))
+].filter((s) => (only ? only.includes(s.name) : !s.optIn))
 
 // ---- an earlier file of the sample data, so 数据对比 has something to compare ----------------
 
@@ -345,6 +353,24 @@ async function openAlerts(cdp) {
   await cdp.evaluate(`document.querySelector('.alerts-line button').click()`)
 }
 
+/** New install (the default list), then each [market, code] typed into 添加自选 and submitted; ends on the crypto rows. */
+function addWatchItems(items) {
+  return async (cdp) => {
+    for (const [market, code] of items) {
+      await cdp.until(`!!document.querySelector('form.w-add:not(.src-form) select')`)
+      await cdp.evaluate(`(() => {
+        const f = document.querySelector('form.w-add:not(.src-form)')
+        f.querySelector('select').value = ${JSON.stringify(market)}
+        f.querySelector('input[aria-label="代码"]').value = ${JSON.stringify(code)}
+        f.requestSubmit()
+      })()`)
+      await cdp.until(`!!document.querySelector('.w-row[data-key="${market}:${code}"]')`)
+    }
+    await cdp.until(`!document.querySelector('.w-row[data-key^="CRYPTO:BTC"] .w-quote')?.textContent.includes('读取中')`)
+    await cdp.evaluate(`document.querySelector('.w-row[data-key^="CRYPTO:BTC"]').scrollIntoView({ block: 'start' })`)
+  }
+}
+
 async function openGuide(cdp) {
   await cdp.evaluate(`document.querySelector('.guide summary').click()`)
 }
@@ -391,6 +417,5 @@ async function devtools() {
 
 for (const shot of SHOTS) await shoot(shot)
 rmSync(sampleRoot, { recursive: true, force: true })
-rmSync(emptyRoot, { recursive: true, force: true })
 console.log(blocked.length === 0 ? '页面没有发出任何外部请求' : `页面外部请求已拦截 ${blocked.length} 个：${[...new Set(blocked.map((u) => new URL(u).host))].join('、')}`)
 process.exit(process.exitCode ?? 0)
